@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffc21c">
+<title>10% off your next visit | Shorba</title>
+<link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face{
+    font-family:"Anek Latin"; src:url("fonts/anek-latin.woff2") format("woff2");
+    font-weight:100 800; font-stretch:75% 125%; font-display:swap;
+  }
+  :root{
+    --turmeric:#ffc21c;
+    --dusk:#1e2468;
+    --chilli:#d3301c;
+    --chilli-dark:#a81f10;
+    --coriander:#2c8a4b;
+    --enamel:#fffdf6;
+    --pad:20px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  html,body{overflow-x:hidden; overflow-x:clip}
+  body{
+    font-family:"Anek Latin",system-ui,sans-serif; font-size:17px; line-height:1.4;
+    background:var(--turmeric); color:var(--dusk);
+    min-height:100svh; -webkit-font-smoothing:antialiased;
+  }
+  [hidden]{display:none!important}
+
+  /* ---------- top: offer + bowl ---------- */
+  .page{position:relative; overflow-x:clip; max-width:480px; margin:0 auto; padding:0 var(--pad) calc(28px + env(safe-area-inset-bottom))}
+  .brand{position:relative; z-index:2; padding-top:18px; font-weight:800; font-stretch:125%; font-size:19px; line-height:1}
+  .brand span{display:block; margin-top:5px; font-weight:500; font-stretch:100%; font-size:14px}
+  .offer{position:relative; z-index:2; margin-top:24px; font-weight:800; font-stretch:112%; line-height:.94; letter-spacing:-.015em; font-size:33px}
+  .offer b{display:block; font-weight:800; font-stretch:100%; font-size:104px; line-height:.8; letter-spacing:-.045em; margin:0 0 12px -5px}
+  .how{position:relative; z-index:2; margin-top:12px; max-width:178px; font-size:16px; line-height:1.3; text-wrap:balance}
+
+  .bowl{
+    position:absolute; z-index:1; top:26px; left:calc(50% + 4px); width:286px; height:286px;
+  }
+  .bowl svg{display:block; width:100%; height:100%; overflow:visible}
+  .broth{transform-origin:200px 200px; transform:scale(.46); transition:transform .9s cubic-bezier(.3,1.35,.5,1)}
+  .bowl[data-level="1"] .broth{transform:scale(.64)}
+  .bowl[data-level="2"] .broth{transform:scale(.82)}
+  .bowl[data-level="3"] .broth{transform:scale(1)}
+  .add{opacity:0; transform:scale(.6); transform-origin:200px 200px; transition:opacity .35s ease .25s, transform .7s cubic-bezier(.3,1.4,.5,1) .25s}
+  .bowl[data-level="1"] .a1,
+  .bowl[data-level="2"] .a1,.bowl[data-level="2"] .a2,
+  .bowl[data-level="3"] .add{opacity:1; transform:none}
+
+  /* ---------- form ---------- */
+  form{position:relative; z-index:3; margin-top:30px; display:grid; gap:16px}
+  label,legend{display:block; font-weight:600; font-size:17px; margin-bottom:6px}
+  fieldset{border:0; min-width:0}
+  .hint{font-weight:400; font-size:15px}
+  .control{
+    width:100%; height:56px; border:0; border-radius:14px; background:var(--enamel); color:var(--dusk);
+    font:inherit; font-size:20px; font-weight:500; padding:3px 16px 0; outline:3px solid transparent; outline-offset:0;
+    -webkit-appearance:none; appearance:none;
+  }
+  .control::placeholder{color:#6b6f98; opacity:1; font-weight:400}
+  .control:focus,.phone:focus-within{outline-color:var(--dusk)}
+  .phone{display:flex; align-items:center; border-radius:14px; background:var(--enamel); outline:3px solid transparent}
+  .phone span{padding:3px 0 0 16px; font-size:20px; font-weight:500}
+  .phone .control{outline:none; padding-left:10px; background:transparent}
+  .date{display:grid; grid-template-columns:2fr 3fr; gap:10px}
+  select.control{
+    background:var(--enamel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5' fill='none' stroke='%231e2468' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 16px center;
+    padding-right:38px;
+  }
+  .bad .control,.bad .phone{outline-color:var(--chilli-dark)}
+  .bad .phone .control{outline:none}
+  .err{display:none; margin-top:6px; font-size:15.5px; font-weight:600; color:#8f1708}
+  .bad .err{display:block}
+
+  .agree{display:grid; grid-template-columns:30px 1fr; gap:12px; align-items:start; padding:4px 0; margin:0; font-weight:400; font-size:16px; line-height:1.35; cursor:pointer}
+  .agree input{
+    -webkit-appearance:none; appearance:none; width:30px; height:30px; border-radius:9px; background:var(--enamel);
+    outline:3px solid transparent; cursor:pointer; display:grid; place-items:center;
+  }
+  .agree input:checked{background:var(--dusk) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='m8 15.5 5 5 9.5-11' fill='none' stroke='%23ffc21c' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain}
+  .agree input:focus-visible{outline-color:var(--dusk); outline-offset:3px}
+  .bad .agree input{outline-color:var(--chilli-dark)}
+
+  .go{
+    width:100%; min-height:62px; border:0; border-radius:14px; background:var(--dusk); color:#fff; cursor:pointer;
+    font:inherit; font-weight:700; font-stretch:112%; font-size:21px; padding-top:3px; touch-action:manipulation;
+  }
+  .go:active{background:#141949}
+  .go:focus-visible{outline:3px solid var(--dusk); outline-offset:3px}
+  .go[disabled]{opacity:.75; cursor:progress}
+  .problem{background:var(--enamel); border-radius:14px; padding:14px 16px; font-size:16.5px; line-height:1.4}
+  .trap{position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden}
+  .demo{margin-top:20px; font-size:14.5px; line-height:1.4}
+
+  /* ---------- done ---------- */
+  .done{position:relative; z-index:3}
+  .is-done .bowl{position:relative; top:auto; left:auto; width:min(80vw,340px); height:auto; aspect-ratio:1; margin:18px auto 0}
+  .is-done .offer,.is-done .how{display:none}
+  .done h1{font-weight:800; font-stretch:112%; font-size:36px; line-height:1; letter-spacing:-.015em; margin-top:22px; outline:none; overflow-wrap:anywhere}
+  .done p{margin-top:12px; font-size:18px}
+  .code{
+    margin-top:18px; background:var(--enamel); border-radius:14px; padding:20px 12px 14px; text-align:center;
+    font-weight:800; font-stretch:112%; font-size:clamp(34px,10.4vw,46px); line-height:1; letter-spacing:.02em; user-select:all; -webkit-user-select:all;
+  }
+
+  @media (min-width:481px) and (max-width:899px){ .page:not(.is-done) .bowl{left:auto; right:0} }
+
+  /* ---------- laptop ---------- */
+  @media (min-width:900px){
+    .page{overflow-x:visible; max-width:1080px; min-height:100svh; padding:0 40px 40px; display:grid; grid-template-columns:1fr 420px; column-gap:80px; align-content:center}
+    .brand{grid-column:2; padding-top:32px}
+    .offer{grid-column:2; font-size:46px}
+    .offer b{font-size:150px; margin-bottom:16px}
+    .how{grid-column:2; max-width:none; font-size:18px}
+    form,.done,.demo{grid-column:2}
+    .bowl,.is-done .bowl{position:absolute; top:50%; left:-150px; width:680px; height:680px; margin:-340px 0 0; transform:none}
+  }
+  @media (max-width:350px){
+    .offer b{font-size:88px} .offer{font-size:29px} .bowl{left:calc(50% + 14px)} .how{max-width:140px}
+  }
+  @media (prefers-reduced-motion:reduce){ .broth,.add{transition:none!important} }
+</style>
+</head>
+<body>
+<main class="page" id="page">
+  <p class="brand">SHORBA<span>The Family Restaurant</span></p>
+
+  <h1 class="offer" id="offer"><b>10%</b>off your<br>next visit</h1>
+  <p class="how" id="how">Fill the form, fill the bowl.</p>
+
+  <div class="bowl" id="bowl" data-level="0" aria-hidden="true">
+    <svg viewBox="0 0 400 400">
+      <defs>
+        <g id="leaf">
+          <path d="M0 24V2M0 8-9 0M0 8 9 0" fill="none" stroke="#1f6d39" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="m0-20 4 5 5-1-1 5 5 3-5 4 0 5-5-1-3 4-3-4-5 1 0-5-5-4 5-3-1-5 5 1Z"/>
+          <path d="m-13-9 1 5 5 0-1 5 3 4-5 2-1 5-5-2-5 3 0-5-5-2 3-4-2-5 5 0 2-5Z"/>
+          <path d="m13-9 5-1 2 5 5 0-2 5 3 4-5 2 0 5-5-3-5 2-1-5-5-2 3-4-1-5 5 0Z"/>
+        </g>
+        <clipPath id="inside"><circle cx="200" cy="200" r="164"/></clipPath>
+      </defs>
+      <!-- enamel bowl -->
+      <circle cx="200" cy="200" r="198" fill="#1e2468"/>
+      <circle cx="200" cy="200" r="182" fill="#fffdf6"/>
+      <circle cx="200" cy="200" r="164" fill="#e9e6f2"/>
+      <!-- fill marks: one ring per answer -->
+      <g fill="none" stroke="#1e2468" stroke-width="2" opacity=".25">
+        <circle cx="200" cy="200" r="134"/><circle cx="200" cy="200" r="105"/>
+      </g>
+      <circle cx="200" cy="200" r="173" fill="none" stroke="#1e2468" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 22.645"/>
+      <!-- soup -->
+      <g class="broth">
+        <circle cx="200" cy="200" r="164" fill="#a81f10"/>
+        <circle cx="200" cy="200" r="158" fill="#d3301c"/>
+        <path d="M66 150a146 146 0 0 1 110-94" fill="none" stroke="#f0633a" stroke-width="9" stroke-linecap="round"/>
+      </g>
+      <g clip-path="url(#inside)">
+        <!-- 1: ghee -->
+        <g class="add a1" fill="#ff9d1f">
+          <circle cx="164" cy="176" r="11"/><circle cx="186" cy="152" r="6"/><circle cx="236" cy="188" r="8"/>
+          <circle cx="226" cy="246" r="12"/><circle cx="178" cy="240" r="7"/><circle cx="150" cy="212" r="5"/><circle cx="252" cy="222" r="5"/>
+        </g>
+        <!-- 2: cream -->
+        <path class="add a2" d="M206 200c-9 0-13-13-1-18 17-7 33 9 28 28-6 23-36 31-57 17-26-17-26-55 0-74 32-24 79-10 92 27 6 17 4 36-5 51" fill="none" stroke="#fff3d6" stroke-width="11" stroke-linecap="round"/>
+        <!-- 3: coriander + chilli -->
+        <g class="add a3">
+          <g fill="#2c8a4b">
+            <use href="#leaf" transform="translate(104 158) rotate(-38) scale(1.35)"/>
+            <use href="#leaf" transform="translate(128 284) rotate(24) scale(1.5)"/>
+            <use href="#leaf" transform="translate(284 272) rotate(-70) scale(1.25)"/>
+            <use href="#leaf" transform="translate(252 92) rotate(58) scale(1.4)"/>
+          </g>
+          <g fill="none" stroke="#7d1208" stroke-width="7">
+            <circle cx="92" cy="222" r="11"/><circle cx="212" cy="312" r="12"/><circle cx="308" cy="176" r="11"/><circle cx="168" cy="98" r="10"/>
+          </g>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <form id="form" novalidate>
+    <div class="field" data-field="name">
+      <label for="name">Name</label>
+      <input class="control" id="name" name="name" type="text" autocomplete="given-name" autocapitalize="words" maxlength="60" enterkeyhint="next" aria-describedby="e-name">
+      <p class="err" id="e-name">Enter your name.</p>
+    </div>
+
+    <div class="field" data-field="phone">
+      <label for="phone">Mobile number</label>
+      <div class="phone"><span aria-hidden="true">+91</span>
+        <input class="control" id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="17" aria-describedby="e-phone">
+      </div>
+      <p class="err" id="e-phone">Enter a 10-digit Indian mobile number.</p>
+    </div>
+
+    <fieldset class="field" data-field="birthday" aria-describedby="e-birthday">
+      <legend>Birth date <span class="hint">for your birthday treat</span></legend>
+      <div class="date">
+        <select class="control" id="day" aria-label="Day"><option value="">Day</option></select>
+        <select class="control" id="month" aria-label="Month"><option value="">Month</option></select>
+      </div>
+      <p class="err" id="e-birthday">Choose a real day and month.</p>
+    </fieldset>
+
+    <div class="field" data-field="consent">
+      <label class="agree"><input type="checkbox" id="consent" aria-describedby="e-consent"><span>Shorba can send me offers on WhatsApp. I can ask you to stop at any time.</span></label>
+      <p class="err" id="e-consent">Tick the box so we can send your offers.</p>
+    </div>
+
+    <div class="trap" aria-hidden="true"><label>Leave this empty<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
+
+    <p class="problem" id="problem" role="alert" hidden></p>
+    <button class="go" id="go" type="submit">Get my 10% off</button>
+  </form>
+
+  <section class="done" id="done" hidden>
+    <h1 id="done-title" tabindex="-1"></h1>
+    <p>Show this code on your next visit and get 10% off your bill.</p>
+    <div class="code" id="code"></div>
+    <p>Take a screenshot so you have it with you.</p>
+  </section>
+
+  <p class="demo">This is a demo page. It is not an official Shorba offer yet.</p>
+</main>
+
+<script>
+/* ===== Settings ===== */
+const SIGNUP_URL = "https://hbyxfahdhypplqgsbvie.supabase.co/functions/v1/signup";
+// Public key: safe to show. It can only call the signup function, not read customers.
+const PUBLIC_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhieXhmYWhkaHlwcGxxZ3NidmllIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MTY2MTEsImV4cCI6MjExNDI5MjYxMX0.N4bndQ5KvoZAO-QaIfZuu1_4EvwWZWMQrPaNAmvzBf8";
+
+const $ = id => document.getElementById(id);
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DAYS = [31,29,31,30,31,30,31,31,30,31,30,31];
+for (let d = 1; d <= 31; d++) $("day").add(new Option(d, d));
+MONTHS.forEach((m, i) => $("month").add(new Option(m, i + 1)));
+
+/* ===== What counts as a good answer ===== */
+const digits = () => $("phone").value.replace(/\D/g, "").replace(/^(?:0091|91|0)(?=\d{10}$)/, "");
+const ok = {
+  name:     () => $("name").value.trim().length >= 2 && /\p{L}/u.test($("name").value),
+  phone:    () => /^[6-9]\d{9}$/.test(digits()),
+  birthday: () => { const d = +$("day").value, m = +$("month").value; return d > 0 && m > 0 && d <= DAYS[m - 1]; },
+  consent:  () => $("consent").checked
+};
+const fieldOf = key => document.querySelector(`[data-field="${key}"]`);
+const inputsOf = key => fieldOf(key).querySelectorAll("input,select");
+function mark(key, bad) {
+  fieldOf(key).classList.toggle("bad", bad);
+  inputsOf(key).forEach(el => bad ? el.setAttribute("aria-invalid", "true") : el.removeAttribute("aria-invalid"));
+}
+
+/* ===== Each good answer adds to the bowl ===== */
+function fillBowl() {
+  $("bowl").dataset.level = [ok.name, ok.phone, ok.birthday].filter(test => test()).length;
+}
+Object.keys(ok).forEach(key => inputsOf(key).forEach(el => {
+  const update = () => { fillBowl(); if (ok[key]()) mark(key, false); };
+  el.addEventListener("input", () => {
+    // pasted or autofilled "+91 98765 43210": keep only the 10 digits, +91 is already shown
+    if (key === "phone" && /^\s*(\+|0)/.test(el.value) && digits().length === 10) el.value = digits();
+    update();
+  });
+  el.addEventListener("change", update);
+}));
+fillBowl();
+
+/* ===== Send ===== */
+const PROBLEMS = {
+  already_joined: "This number has already joined. Your code was shown when you signed up.",
+  busy: "Too many people are joining right now. Your details were not saved. Try again in an hour.",
+  server: "Your details were not saved. Wait a minute, then tap the button again.",
+  offline: "No connection. Check your internet, then tap the button again."
+};
+function showProblem(text) { $("problem").textContent = text; $("problem").hidden = !text; }
+
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if ($("go").disabled) return;
+  showProblem("");
+  const wrong = Object.keys(ok).filter(key => { const bad = !ok[key](); mark(key, bad); return bad; });
+  if (wrong.length) { inputsOf(wrong[0])[0].focus(); return; }
+
+  $("go").disabled = true;
+  $("go").textContent = "Saving…";
+  let result = {}, status = 0;
+  try {
+    const response = await fetch(SIGNUP_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + PUBLIC_KEY, "apikey": PUBLIC_KEY },
+      body: JSON.stringify({
+        name: $("name").value.trim(), phone: digits(),
+        birth_day: +$("day").value, birth_month: +$("month").value,
+        consent: $("consent").checked, website: $("website").value
+      })
+    });
+    status = response.status;
+    result = await response.json().catch(() => ({}));
+  } catch { result = { error: "offline" }; }
+  $("go").disabled = false;
+  $("go").textContent = "Get my 10% off";
+
+  if (status === 201 && result.coupon_code) return finish(result.coupon_code);
+  if (ok[result.error]) { mark(result.error, true); inputsOf(result.error)[0].focus(); return; }
+  showProblem(PROBLEMS[result.error] || PROBLEMS.server);
+});
+
+function finish(code) {
+  $("done-title").textContent = "It’s yours, " + $("name").value.trim().split(/\s+/)[0] + ".";
+  $("code").textContent = code;
+  $("form").hidden = true;
+  $("done").hidden = false;
+  $("page").classList.add("is-done");
+  scrollTo(0, 0);
+  $("done-title").focus({ preventScroll: true });
+}
+</script>
+</body>
+</html>
