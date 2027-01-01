@@ -23,9 +23,13 @@ function cleanPhone(raw: unknown): string | null {
 
 // ===== SMS company: Message Central (VerifyNow). To change company, only this part needs to change. =====
 const SMS_API = "https://cpaas.messagecentral.com";
-let token = ""; // kept between requests while the function stays awake
+// Either set SMS_AUTH_TOKEN (copied from their console), or SMS_CUSTOMER_ID and SMS_PASSWORD.
+const savedToken = (Deno.env.get("SMS_AUTH_TOKEN") ?? "").trim();
+const canLogin = !!Deno.env.get("SMS_CUSTOMER_ID") && !!Deno.env.get("SMS_PASSWORD");
+let token = savedToken; // kept between requests while the function stays awake
 
 async function login(): Promise<boolean> {
+  if (!canLogin) return false;
   const query = new URLSearchParams({
     customerId: Deno.env.get("SMS_CUSTOMER_ID")!,
     key: btoa(Deno.env.get("SMS_PASSWORD")!),
@@ -46,7 +50,12 @@ async function sms(method: string, path: string, params: Record<string, string>)
     const res = await fetch(`${SMS_API}/verification/v3/${path}?${new URLSearchParams(params)}`, {
       method, headers: { authToken: token }, signal: AbortSignal.timeout(10_000),
     });
-    if (res.status === 401 || res.status === 403) { token = ""; continue; } // old token: log in again, once
+    if (res.status === 401 || res.status === 403) { // old token: log in again, once
+      console.error("sms token refused", res.status);
+      token = canLogin ? "" : savedToken;
+      if (!canLogin) break;
+      continue;
+    }
     const body = await res.json().catch(() => ({}));
     return { code: Number(body.data?.responseCode ?? body.responseCode ?? res.status), data: body.data ?? {} };
   }
@@ -54,7 +63,7 @@ async function sms(method: string, path: string, params: Record<string, string>)
 }
 
 async function sendCode(phone: string): Promise<{ ref?: string; error?: string }> {
-  if (!Deno.env.get("SMS_CUSTOMER_ID") || !Deno.env.get("SMS_PASSWORD")) return { error: "not_ready" };
+  if (!savedToken && !canLogin) return { error: "not_ready" };
   try {
     const { code, data } = await sms("POST", "send", {
       countryCode: "91", flowType: "SMS", mobileNumber: phone.slice(3), otpLength: "6",

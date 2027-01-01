@@ -53,7 +53,7 @@
   .bowl[data-level="3"] .add{opacity:1; transform:none}
 
   /* ---------- form ---------- */
-  form{position:relative; z-index:3; margin-top:30px; display:grid; gap:16px}
+  form{position:relative; z-index:3; margin-top:30px; display:flex; flex-direction:column; gap:16px}
   label,legend{display:block; font-weight:600; font-size:17px; margin-bottom:6px}
   fieldset{border:0; min-width:0}
   .hint{font-weight:400; font-size:15px}
@@ -97,6 +97,23 @@
   .trap{position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden}
   .demo{margin-top:20px; font-size:14.5px; line-height:1.4}
 
+  /* ---------- number check ---------- */
+  .phone .send{flex:none; align-self:stretch; margin:6px; padding:3px 14px 0; border:0; border-radius:10px; background:var(--dusk); color:#fff; font:inherit; font-weight:700; font-size:16px; cursor:pointer; white-space:nowrap; touch-action:manipulation}
+  .phone .send[disabled]{background:#d9daea; color:#5b5f8c; cursor:default}
+  .phone .send:focus-visible{outline:3px solid var(--dusk); outline-offset:2px}
+  .phone .control{min-width:0}
+  .is-checked .phone .send{background:none; color:var(--dusk); text-decoration:underline; text-underline-offset:3px}
+  .tick{display:none; flex:none; width:26px; height:26px; border-radius:50%; background:var(--coriander) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='m8.500 15.500 4.500 4.500 8.500-10' fill='none' stroke='%23fff' stroke-width='3.400' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain}
+  .is-checked .tick{display:block}
+  .otp{display:grid; grid-template-rows:0fr; visibility:hidden; margin-top:-16px; transition:grid-template-rows .32s ease,margin-top .32s ease,visibility .32s}
+  .otp>div{overflow:hidden; min-height:0; margin:0 -4px; padding:0 4px}
+  .otp.open{grid-template-rows:1fr; visibility:visible; margin-top:0; transition:grid-template-rows .32s ease,margin-top .32s ease,visibility 0s}
+  .otp .box{padding:4px 0}
+  .otp .control{font-size:28px; font-weight:700; letter-spacing:.32em; text-align:center; padding-left:calc(16px + .32em); font-variant-numeric:tabular-nums}
+  .otp .under{margin-top:8px; font-size:15.500px; line-height:1.4}
+  .otp .again{font:inherit; font-weight:700; color:inherit; background:none; border:0; padding:6px 0; cursor:pointer; text-decoration:underline; text-underline-offset:3px}
+  .otp .again[disabled]{font-weight:500; text-decoration:none; cursor:default}
+
   /* ---------- done ---------- */
   .done{position:relative; z-index:3}
   .is-done .bowl{position:relative; top:auto; left:auto; width:min(80vw,340px); height:auto; aspect-ratio:1; margin:18px auto 0}
@@ -122,8 +139,9 @@
   }
   @media (max-width:350px){
     .offer b{font-size:88px} .offer{font-size:29px} .bowl{left:calc(50% + 14px)} .how{max-width:140px}
+    .phone span:not(.tick){padding-left:12px} .phone .control{padding-right:4px; font-size:18px} .phone .send{padding-inline:10px; font-size:15px}
   }
-  @media (prefers-reduced-motion:reduce){ .broth,.add{transition:none!important} }
+  @media (prefers-reduced-motion:reduce){ .broth,.add,.otp,.otp.open{transition:none!important} }
 </style>
 </head>
 <body>
@@ -194,9 +212,19 @@
       <label for="phone">Mobile number</label>
       <div class="phone"><span aria-hidden="true">+91</span>
         <input class="control" id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="17" aria-describedby="e-phone">
+        <span class="tick" id="tick" role="img" aria-label="Number checked"></span>
+        <button class="send" id="send" type="button" disabled>Send code</button>
       </div>
       <p class="err" id="e-phone">Enter a 10-digit Indian mobile number.</p>
     </div>
+
+    <div class="otp" id="otp"><div><div class="box field" data-field="code">
+      <label for="code">6-digit code</label>
+      <input class="control" id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="e-code sent-to">
+      <p class="err" id="e-code"></p>
+      <p class="under"><span id="sent-to"></span> No message? Check the number above.</p>
+      <button class="again" id="again" type="button">Send a new code</button>
+    </div></div></div>
 
     <fieldset class="field" data-field="birthday" aria-describedby="e-birthday">
       <legend>Birth date <span class="hint">for your birthday treat</span></legend>
@@ -221,7 +249,7 @@
   <section class="done" id="done" hidden>
     <h1 id="done-title" tabindex="-1"></h1>
     <p>Show this code on your next visit and get 10% off your bill.</p>
-    <div class="code" id="code"></div>
+    <div class="code" id="coupon"></div>
     <p>Take a screenshot so you have it with you.</p>
   </section>
 
@@ -230,8 +258,8 @@
 
 <script>
 /* ===== Settings ===== */
-const SIGNUP_URL = "https://hbyxfahdhypplqgsbvie.supabase.co/functions/v1/signup";
-// Public key: safe to show. It can only call the signup function, not read customers.
+const API = "https://hbyxfahdhypplqgsbvie.supabase.co/functions/v1/";
+// Public key: safe to show. It can only call the two functions, not read customers.
 const PUBLIC_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhieXhmYWhkaHlwcGxxZ3NidmllIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MTY2MTEsImV4cCI6MjExNDI5MjYxMX0.N4bndQ5KvoZAO-QaIfZuu1_4EvwWZWMQrPaNAmvzBf8";
 
 const $ = id => document.getElementById(id);
@@ -242,9 +270,11 @@ MONTHS.forEach((m, i) => $("month").add(new Option(m, i + 1)));
 
 /* ===== What counts as a good answer ===== */
 const digits = () => $("phone").value.replace(/\D/g, "").replace(/^(?:0091|91|0)(?=\d{10}$)/, "");
+let checked = null;   // { phone, pass } once the right code was typed
 const ok = {
   name:     () => $("name").value.trim().length >= 2 && /\p{L}/u.test($("name").value),
   phone:    () => /^[6-9]\d{9}$/.test(digits()),
+  code:     () => !!checked && checked.phone === digits(),
   birthday: () => { const d = +$("day").value, m = +$("month").value; return d > 0 && m > 0 && d <= DAYS[m - 1]; },
   consent:  () => $("consent").checked
 };
@@ -257,9 +287,9 @@ function mark(key, bad) {
 
 /* ===== Each good answer adds to the bowl ===== */
 function fillBowl() {
-  $("bowl").dataset.level = [ok.name, ok.phone, ok.birthday].filter(test => test()).length;
+  $("bowl").dataset.level = [ok.name, ok.code, ok.birthday].filter(test => test()).length;
 }
-Object.keys(ok).forEach(key => inputsOf(key).forEach(el => {
+["name", "phone", "birthday", "consent"].forEach(key => inputsOf(key).forEach(el => {
   const update = () => { fillBowl(); if (ok[key]()) mark(key, false); };
   el.addEventListener("input", () => {
     // pasted or autofilled "+91 98765 43210": keep only the 10 digits, +91 is already shown
@@ -270,9 +300,103 @@ Object.keys(ok).forEach(key => inputsOf(key).forEach(el => {
 }));
 fillBowl();
 
+async function call(name, body) {
+  try {
+    const response = await fetch(API + name, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + PUBLIC_KEY, "apikey": PUBLIC_KEY },
+      body: JSON.stringify(body)
+    });
+    return { ...(await response.json().catch(() => ({}))), http: response.status };
+  } catch { return { http: 0, error: "offline" }; }
+}
+
+/* ===== Check the number with a code ===== */
+const CODE_PROBLEMS = {
+  phone: "Enter a 10-digit Indian mobile number.",
+  already_joined: "This number has already joined. Your code was shown when you signed up.",
+  too_many_codes: "We’ve sent 3 codes to this number. Try again in an hour.",
+  busy: "We can’t send more codes today. Ask our staff to help you join.",
+  not_ready: "We can’t send codes right now. Ask our staff to help you join.",
+  send_failed: "The code wasn’t sent. Check the number and try again.",
+  expired: "This code is too old. Send a new one.",
+  too_many_tries: "Too many wrong tries. Send a new code.",
+  offline: "No connection. Check your internet and try again.",
+  server: "Something broke on our side. Wait a minute and try again."
+};
+const pretty = p => `+91 ${p.slice(0, 5)} ${p.slice(5)}`;
+let sentTo = "", sentAt = 0, busy = false, clock = 0;
+
+function say(key, text) { $("e-" + key).textContent = text; mark(key, true); }
+function keep() {   // people leave to read the SMS, so a reloaded page must not lose their answers
+  try { sessionStorage.setItem("shorba-join", JSON.stringify({ name: $("name").value, phone: $("phone").value, day: $("day").value, month: $("month").value, sentTo, sentAt, checked })); } catch {}
+}
+function draw() {
+  const isChecked = ok.code(), left = Math.ceil((sentAt + 60000 - Date.now()) / 1000);
+  fieldOf("phone").classList.toggle("is-checked", isChecked);
+  $("phone").readOnly = isChecked;
+  $("send").textContent = isChecked ? "Change" : "Send code";
+  $("send").disabled = busy || !(isChecked || ok.phone()) || (!isChecked && sentTo === digits());
+  $("otp").classList.toggle("open", !isChecked && !!sentTo && sentTo === digits());
+  $("sent-to").textContent = sentTo ? `Sent by SMS to ${pretty(sentTo)}.` : "";
+  $("again").disabled = busy || left > 0;
+  $("again").textContent = left > 0 ? `Send a new code in ${left}s` : "Send a new code";
+  clearTimeout(clock);
+  if (left > 0) clock = setTimeout(draw, 1000);
+  fillBowl(); keep();
+}
+async function send() {
+  if (busy) return;
+  mark("phone", false); mark("code", false); showProblem("");
+  if (!ok.phone()) { say("phone", CODE_PROBLEMS.phone); return; }
+  const phone = digits();
+  busy = true; draw(); $("send").textContent = "Sending…";
+  const result = await call("otp", { action: "send", phone });
+  busy = false;
+  if (result.http === 200 || result.error === "wait") {   // "wait" means a code went out under a minute ago
+    sentTo = phone; sentAt = Date.now(); $("code").value = ""; draw(); $("code").focus();
+    return;
+  }
+  draw();
+  say(sentTo === phone ? "code" : "phone", CODE_PROBLEMS[result.error] || CODE_PROBLEMS.server);
+}
+async function check() {
+  if (busy) return;
+  const code = $("code").value, phone = digits();
+  busy = true; $("code").readOnly = true; mark("code", false); draw();
+  const result = await call("otp", { action: "check", phone, code });
+  busy = false; $("code").readOnly = false;
+  if (result.http === 200 && result.pass) {
+    checked = { phone, pass: result.pass }; sentTo = ""; sentAt = 0; $("code").value = ""; draw();
+    ($("day").value ? $("go") : $("day")).focus();
+    return;
+  }
+  draw();
+  say("code", result.error === "wrong" ? `That code isn’t right. ${result.left} ${result.left === 1 ? "try" : "tries"} left.` : CODE_PROBLEMS[result.error] || CODE_PROBLEMS.server);
+  $("code").select();
+}
+$("send").addEventListener("click", () => {
+  if (ok.code()) { checked = null; draw(); $("phone").focus(); $("phone").select(); } else send();
+});
+$("again").addEventListener("click", send);
+$("code").addEventListener("input", () => {
+  $("code").value = $("code").value.replace(/\D/g, "").slice(0, 6);
+  mark("code", false);
+  if ($("code").value.length === 6) check();
+});
+$("phone").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (!$("send").disabled) $("send").click(); } });
+$("code").addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+["name", "phone", "day", "month"].forEach(id => ["input", "change"].forEach(type => $(id).addEventListener(type, draw)));
+try {
+  const old = JSON.parse(sessionStorage.getItem("shorba-join") || "null");
+  if (old) { ["name", "phone", "day", "month"].forEach(id => $(id).value = old[id] || ""); ({ sentTo, sentAt, checked } = old); }
+} catch {}
+draw();
+
 /* ===== Send ===== */
 const PROBLEMS = {
-  already_joined: "This number has already joined. Your code was shown when you signed up.",
+  already_joined: CODE_PROBLEMS.already_joined,
+  not_verified: "We need to check your number again. Tap Send code.",
   busy: "Too many people are joining right now. Your details were not saved. Try again in an hour.",
   server: "Your details were not saved. Wait a minute, then tap the button again.",
   offline: "No connection. Check your internet, then tap the button again."
@@ -283,36 +407,37 @@ $("form").addEventListener("submit", async event => {
   event.preventDefault();
   if ($("go").disabled) return;
   showProblem("");
-  const wrong = Object.keys(ok).filter(key => { const bad = !ok[key](); mark(key, bad); return bad; });
+  const wrong = Object.keys(ok).filter(key => !ok[key]());
+  ["name", "birthday", "consent"].forEach(key => mark(key, wrong.includes(key)));
+  mark("phone", false); mark("code", false);
+  if (wrong.includes("phone")) { say("phone", CODE_PROBLEMS.phone); wrong.splice(wrong.indexOf("code"), 1); }
+  else if (wrong.includes("code")) {
+    if ($("otp").classList.contains("open")) say("code", "Type the 6-digit code we sent you.");
+    else { say("phone", "Tap Send code so we can check this number."); wrong[wrong.indexOf("code")] = "phone"; }
+  }
   if (wrong.length) { inputsOf(wrong[0])[0].focus(); return; }
 
   $("go").disabled = true;
   $("go").textContent = "Saving…";
-  let result = {}, status = 0;
-  try {
-    const response = await fetch(SIGNUP_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + PUBLIC_KEY, "apikey": PUBLIC_KEY },
-      body: JSON.stringify({
-        name: $("name").value.trim(), phone: digits(),
-        birth_day: +$("day").value, birth_month: +$("month").value,
-        consent: $("consent").checked, website: $("website").value
-      })
-    });
-    status = response.status;
-    result = await response.json().catch(() => ({}));
-  } catch { result = { error: "offline" }; }
+  const result = await call("signup", {
+    name: $("name").value.trim(), phone: digits(), pass: checked.pass,
+    birth_day: +$("day").value, birth_month: +$("month").value,
+    consent: $("consent").checked, website: $("website").value
+  });
   $("go").disabled = false;
   $("go").textContent = "Get my 10% off";
 
-  if (status === 201 && result.coupon_code) return finish(result.coupon_code);
+  if (result.http === 201 && result.coupon_code) return finish(result.coupon_code);
+  if (result.error === "not_verified") { checked = null; draw(); }
   if (ok[result.error]) { mark(result.error, true); inputsOf(result.error)[0].focus(); return; }
   showProblem(PROBLEMS[result.error] || PROBLEMS.server);
 });
 
 function finish(code) {
+  try { sessionStorage.removeItem("shorba-join"); } catch {}
+  clearTimeout(clock);
   $("done-title").textContent = "It’s yours, " + $("name").value.trim().split(/\s+/)[0] + ".";
-  $("code").textContent = code;
+  $("coupon").textContent = code;
   $("form").hidden = true;
   $("done").hidden = false;
   $("page").classList.add("is-done");

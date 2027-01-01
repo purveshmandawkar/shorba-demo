@@ -23,8 +23,8 @@ const reply = (status: number, body: unknown) =>
 // Stops someone flooding the table with fake numbers. Raise it for a busy night.
 const MAX_SIGNUPS_PER_HOUR = 40;
 
-// Set REQUIRE_OTP to "true" in Supabase secrets to refuse numbers that were not verified.
-const REQUIRE_OTP = Deno.env.get("REQUIRE_OTP") === "true";
+// Numbers must be verified by SMS. Only setting REQUIRE_OTP to "false" in Supabase secrets turns this off.
+const REQUIRE_OTP = Deno.env.get("REQUIRE_OTP") !== "false";
 
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
