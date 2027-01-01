@@ -1,4 +1,4 @@
-// Sends a one-time code on WhatsApp, and checks the code that comes back.
+// Sends a one-time code by SMS, and checks the code that comes back.
 // Limits (one a minute, 3 an hour, 100 a day, 5 tries) live in the database functions.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -21,45 +21,64 @@ function cleanPhone(raw: unknown): string | null {
   return /^[6-9]\d{9}$/.test(digits) ? "+91" + digits : null;
 }
 
-function sixDigits(): string {
-  const n = new Uint32Array(1);
-  do crypto.getRandomValues(n); while (n[0] >= 4_294_000_000); // keeps every code equally likely
-  return String(n[0] % 1_000_000).padStart(6, "0");
+// ===== SMS company: Message Central (VerifyNow). To change company, only this part needs to change. =====
+const SMS_API = "https://cpaas.messagecentral.com";
+let token = ""; // kept between requests while the function stays awake
+
+async function login(): Promise<boolean> {
+  const query = new URLSearchParams({
+    customerId: Deno.env.get("SMS_CUSTOMER_ID")!,
+    key: btoa(Deno.env.get("SMS_PASSWORD")!),
+    scope: "NEW",
+    country: "91",
+  });
+  const res = await fetch(`${SMS_API}/auth/v1/authentication/token?${query}`, { signal: AbortSignal.timeout(8_000) });
+  const body = await res.json().catch(() => ({}));
+  token = body.token ?? body.data?.token ?? body.data?.authToken ?? "";
+  if (!token) console.error("sms login refused", res.status);
+  return !!token;
 }
 
-// To change to SMS one day, only this function needs to change.
-async function sendCode(phone: string, code: string): Promise<"sent" | "not_ready" | "send_failed"> {
-  const token = Deno.env.get("WHATSAPP_TOKEN");
-  const from = Deno.env.get("WHATSAPP_PHONE_ID");
-  const template = Deno.env.get("WHATSAPP_OTP_TEMPLATE");
-  if (!token || !from || !template) return "not_ready";
-  try {
-    const res = await fetch(`https://graph.facebook.com/v25.0/${from}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(10_000),
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: phone.slice(1),
-        type: "template",
-        template: {
-          name: template,
-          language: { code: Deno.env.get("WHATSAPP_OTP_LANGUAGE") ?? "en_US" },
-          components: [
-            { type: "body", parameters: [{ type: "text", text: code }] },
-            { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: code }] },
-          ],
-        },
-      }),
+// Returns the company's answer code (200 is good) and its data. Never logs the code, number or password.
+async function sms(method: string, path: string, params: Record<string, string>) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!token && !(await login())) break;
+    const res = await fetch(`${SMS_API}/verification/v3/${path}?${new URLSearchParams(params)}`, {
+      method, headers: { authToken: token }, signal: AbortSignal.timeout(10_000),
     });
-    if (res.ok) return "sent";
-    const { error } = await res.json().catch(() => ({ error: null }));
-    console.error("whatsapp refused", res.status, error?.code, error?.message); // never logs the code or number
-  } catch (e) {
-    console.error("whatsapp unreachable", (e as Error).name);
+    if (res.status === 401 || res.status === 403) { token = ""; continue; } // old token: log in again, once
+    const body = await res.json().catch(() => ({}));
+    return { code: Number(body.data?.responseCode ?? body.responseCode ?? res.status), data: body.data ?? {} };
   }
-  return "send_failed";
+  return { code: 0, data: {} as Record<string, unknown> };
+}
+
+async function sendCode(phone: string): Promise<{ ref?: string; error?: string }> {
+  if (!Deno.env.get("SMS_CUSTOMER_ID") || !Deno.env.get("SMS_PASSWORD")) return { error: "not_ready" };
+  try {
+    const { code, data } = await sms("POST", "send", {
+      countryCode: "91", flowType: "SMS", mobileNumber: phone.slice(3), otpLength: "6",
+    });
+    if (code === 200 && data.verificationId) return { ref: String(data.verificationId) };
+    console.error("sms not sent", code);
+    if (code === 506) return { error: "wait" }; // the last code still works
+  } catch (e) {
+    console.error("sms unreachable", (e as Error).name);
+  }
+  return { error: "send_failed" };
+}
+
+async function codeIsRight(ref: string, typed: string): Promise<"right" | "wrong" | "expired" | "server"> {
+  try {
+    const { code, data } = await sms("GET", "validateOtp", { verificationId: ref, code: typed });
+    if (code === 200 && data.verificationStatus === "VERIFICATION_COMPLETED") return "right";
+    if (code === 700 || code === 702) return "wrong";
+    if (code === 505 || code === 703 || code === 705 || code === 800) return "expired";
+    console.error("sms check failed", code);
+  } catch (e) {
+    console.error("sms unreachable", (e as Error).name);
+  }
+  return "server";
 }
 
 const STATUS: Record<string, number> = {
@@ -83,23 +102,35 @@ Deno.serve(async (req) => {
   if (!phone) return reply(422, { error: "phone" });
 
   if (body.action === "send") {
-    const code = sixDigits();
-    const { data, error } = await db.rpc("issue_code", { p_phone: phone, p_code: code });
+    // The SMS company makes the real code. Ours is a random filler nobody sees.
+    const { data, error } = await db.rpc("issue_code", { p_phone: phone, p_code: crypto.randomUUID() });
     if (error) { console.error("issue_code", error.message); return reply(500, { error: "server" }); }
     if (data.status !== "ok") return reply(STATUS[data.status] ?? 500, { error: data.status });
-    const result = await sendCode(phone, code);
-    if (result === "sent") return reply(200, { status: "sent" });
+    const sent = await sendCode(phone);
+    if (sent.ref) {
+      const saved = await db.from("phone_codes").update({ provider_ref: sent.ref }).eq("id", data.id);
+      if (!saved.error) return reply(200, { status: "sent" });
+      console.error("save ref", saved.error.message);
+      return reply(500, { error: "server" });
+    }
     await db.from("phone_codes").delete().eq("id", data.id); // nothing was sent, so don't make them wait
-    return reply(503, { error: result });
+    return reply(STATUS[sent.error!] ?? 503, { error: sent.error });
   }
 
   if (body.action === "check") {
     const code = String(body.code ?? "").trim();
     if (!/^\d{6}$/.test(code)) return reply(422, { error: "code" });
-    const { data, error } = await db.rpc("check_code", { p_phone: phone, p_code: code });
-    if (error) { console.error("check_code", error.message); return reply(500, { error: "server" }); }
-    if (data.status === "ok") return reply(200, { status: "verified", pass: data.pass });
-    return reply(STATUS[data.status] ?? 500, { error: data.status, left: data.left });
+    const { data, error } = await db.rpc("begin_check", { p_phone: phone });
+    if (error) { console.error("begin_check", error.message); return reply(500, { error: "server" }); }
+    if (data.status !== "ok") return reply(STATUS[data.status] ?? 500, { error: data.status });
+    const result = await codeIsRight(data.ref, code);
+    if (result === "right") {
+      const done = await db.rpc("finish_check", { p_id: data.id });
+      if (done.error || !done.data) { console.error("finish_check", done.error?.message); return reply(500, { error: "server" }); }
+      return reply(200, { status: "verified", pass: done.data });
+    }
+    if (result === "wrong" && data.left <= 0) return reply(429, { error: "too_many_tries" });
+    return reply(STATUS[result] ?? 500, { error: result, left: data.left });
   }
 
   return reply(400, { error: "bad_request" });

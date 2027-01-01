@@ -222,7 +222,7 @@
       <label for="code">6-digit code</label>
       <input class="control" id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="e-code sent-to">
       <p class="err" id="e-code"></p>
-      <p class="under"><span id="sent-to"></span> No message? Check that this number has WhatsApp.</p>
+      <p class="under"><span id="sent-to"></span> No message? Check the number above.</p>
       <button class="again" id="again" type="button">Send a new code</button>
     </div></div></div>
 
@@ -328,7 +328,7 @@ const pretty = p => `+91 ${p.slice(0, 5)} ${p.slice(5)}`;
 let sentTo = "", sentAt = 0, busy = false, clock = 0;
 
 function say(key, text) { $("e-" + key).textContent = text; mark(key, true); }
-function keep() {   // people leave for WhatsApp, so a reloaded page must not lose their answers
+function keep() {   // people leave to read the SMS, so a reloaded page must not lose their answers
   try { sessionStorage.setItem("shorba-join", JSON.stringify({ name: $("name").value, phone: $("phone").value, day: $("day").value, month: $("month").value, sentTo, sentAt, checked })); } catch {}
 }
 function draw() {
@@ -338,7 +338,7 @@ function draw() {
   $("send").textContent = isChecked ? "Change" : "Send code";
   $("send").disabled = busy || !(isChecked || ok.phone()) || (!isChecked && sentTo === digits());
   $("otp").classList.toggle("open", !isChecked && !!sentTo && sentTo === digits());
-  $("sent-to").textContent = sentTo ? `Sent on WhatsApp to ${pretty(sentTo)}.` : "";
+  $("sent-to").textContent = sentTo ? `Sent by SMS to ${pretty(sentTo)}.` : "";
   $("again").disabled = busy || left > 0;
   $("again").textContent = left > 0 ? `Send a new code in ${left}s` : "Send a new code";
   clearTimeout(clock);
