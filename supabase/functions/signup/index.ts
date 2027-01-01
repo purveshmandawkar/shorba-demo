@@ -23,6 +23,9 @@ const reply = (status: number, body: unknown) =>
 // Stops someone flooding the table with fake numbers. Raise it for a busy night.
 const MAX_SIGNUPS_PER_HOUR = 40;
 
+// Set REQUIRE_OTP to "true" in Supabase secrets to refuse numbers that were not verified.
+const REQUIRE_OTP = Deno.env.get("REQUIRE_OTP") === "true";
+
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 // "098765 43210", "+91 98765-43210" and "9876543210" all become "+919876543210"
@@ -65,6 +68,20 @@ Deno.serve(async (req) => {
   }
   if (form.consent !== true) return reply(422, { error: "consent" });
 
+  // A pass is proof from the otp function that this person typed the right code for this number.
+  let phone_verified_at: string | null = null;
+  const pass = String(form.pass ?? "");
+  if (pass) {
+    if (!/^[0-9a-f-]{36}$/i.test(pass)) return reply(403, { error: "not_verified" });
+    const { data, error } = await db.rpc("check_pass", { p_phone: phone, p_pass: pass });
+    if (error) {
+      console.error("check_pass", error.message);
+      return reply(500, { error: "server" });
+    }
+    phone_verified_at = data;
+  }
+  if (!phone_verified_at && (pass || REQUIRE_OTP)) return reply(403, { error: "not_verified" });
+
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const recent = await db.from("customers").select("id", { count: "exact", head: true }).gte("created_at", hourAgo);
   if (recent.error) {
@@ -83,6 +100,7 @@ Deno.serve(async (req) => {
       consent: true,
       consent_at: new Date().toISOString(),
       coupon_code,
+      phone_verified_at,
     });
     if (!error) return reply(201, { status: "joined", coupon_code });
     if (error.code !== "23505") {
